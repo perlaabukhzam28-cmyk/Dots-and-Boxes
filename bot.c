@@ -26,7 +26,7 @@ static int classify(const Game *g, Move m) {
     int br[2], bc[2], i, s, unsafe = 0;
     touched(m, br, bc);
     for (i = 0; i < 2; i++) {
-        s = box_sides(g, br[i], bc[i]);
+        s = numberofboxsides(g, br[i], bc[i]);
         if (s == 3)
             return 2;
         if (s == 2)
