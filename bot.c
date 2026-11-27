@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #define MAX_MOVES        ((ROWS + 1) * COLS + ROWS * (COLS + 1))
+#define INF 1000
 
 typedef struct { int r1, c1, r2, c2; } Move;
 static int numberofboxsides(const Game *g, int r, int c) {
@@ -34,4 +35,66 @@ static int classify(const Game *g, Move m) {
     }
     return unsafe ? 0 : 1;
 }
+/* Lists every free line, with box-completing lines first (helps pruning). */
+static int ordermoves(const Game *g, Move *out) {
+    int r, c, n = 0, k = 0, i;
+    Move tmp;
+    for (r = 0; r <= ROWS; r++)
+        for (c = 0; c < COLS; c++)
+            if (!g->hlines[r][c]) {
+                out[n].r1 = r; out[n].c1 = c; out[n].r2 = r; out[n].c2 = c + 1;
+                n++;
+            }
+    for (r = 0; r < ROWS; r++)
+        for (c = 0; c <= COLS; c++)
+            if (!g->vlines[r][c]) {
+                out[n].r1 = r; out[n].c1 = c; out[n].r2 = r + 1; out[n].c2 = c;
+                n++;
+            }
+    for (i = 0; i < n; i++)
+        if (classify(g, out[i]) == 2) {
+            tmp = out[i]; out[i] = out[k]; out[k] = tmp;
+            k++;
+        }
+    return n;
+}
+/* Plays a move on a copy. The same player moves again after a capture. */
+static void whosplaying(Game *g, Move m) {
+    int boxes;
+    apply_move(g, m.r1, m.c1, m.r2, m.c2);
+    boxes = check_boxes(g, m.r1, m.c1, m.r2, m.c2);
+    if (boxes == 0)
+        g->current = 1 - g->current;
+}
+/* Minimax with alpha-beta. Value = bot boxes - human boxes (bot is player B). */
+static int search(const Game *g, int depth, int alpha, int beta) {
+    Move moves[MAX_MOVES];
+    int n, i, val, best;
 
+    if (is_game_over(g) || depth == 0)
+        return g->score[1] - g->score[0];
+
+    n = list_moves(g, moves);
+    if (g->current == 1) {                   /* bot maximises */
+        best = -INF;
+        for (i = 0; i < n; i++) {
+            Game next = *g;
+            whosplaying(&next, moves[i]);
+            val = search(&next, depth - 1, alpha, beta);
+            if (val > best) best = val;
+            if (best > alpha) alpha = best;
+            if (alpha >= beta) break;
+        }
+    } else {                                 /* human minimises */
+        best = INF;
+        for (i = 0; i < n; i++) {
+            Game next = *g;
+            whosplaying(&next, moves[i]);
+            val = search(&next, depth - 1, alpha, beta);
+            if (val < best) best = val;
+            if (best < beta) beta = best;
+            if (alpha >= beta) break;
+        }
+    }
+    return best;
+}
