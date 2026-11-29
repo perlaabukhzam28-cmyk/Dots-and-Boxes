@@ -1,6 +1,6 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -g
-OBJS = main.o board.o game.o
+OBJS = main.o board.o game.o bot.o
 
 dotsboxes: $(OBJS)
 	$(CC) $(CFLAGS) -o dotsboxes $(OBJS)

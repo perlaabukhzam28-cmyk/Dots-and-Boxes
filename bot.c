@@ -1,5 +1,10 @@
 #include <stdlib.h>
 #define MAX_MOVES        ((ROWS + 1) * COLS + ROWS * (COLS + 1))
+#include <time.h>
+#include "bot.h"
+
+#define FULL_SEARCH_LINES 12
+#define SHALLOW_DEPTH 6
 #define INF 1000
 
 typedef struct { int r1, c1, r2, c2; } Move;
@@ -74,7 +79,7 @@ static int search(const Game *g, int depth, int alpha, int beta) {
     if (is_game_over(g) || depth == 0)
         return g->score[1] - g->score[0];
 
-    n = list_moves(g, moves);
+    n = ordermoves(g, moves);
     if (g->current == 1) {                   /* bot maximises */
         best = -INF;
         for (i = 0; i < n; i++) {
@@ -98,3 +103,54 @@ static int search(const Game *g, int depth, int alpha, int beta) {
     }
     return best;
 }
+/* Tries every move at the root and returns the best one. */
+static Move best_by_search(const Game *g, Move *moves, int n, int depth) {
+    int i, val, best = -INF, alpha = -INF;
+    Move choice = moves[0];
+    for (i = 0; i < n; i++) {
+        Game next = *g;
+        whosplaying(&next, moves[i]);
+        val = search(&next, depth - 1, alpha, INF);
+        if (val > best) {
+            best = val;
+            choice = moves[i];
+        }
+        if (best > alpha) alpha = best;
+    }
+    return choice;
+}
+void bot_choose_move(const Game *g, int *r1, int *c1, int *r2, int *c2) {
+    static int seeded = 0;
+    Move moves[MAX_MOVES], safe[MAX_MOVES], choice;
+    int n, i, nsafe = 0;
+
+    if (!seeded) {
+        srand((unsigned) time(NULL));
+        seeded = 1;
+    }
+
+    n = ordermoves(g, moves);
+    choice = moves[0];
+
+    if (n <= FULL_SEARCH_LINES) {
+        /* Endgame: exact search to the end of the game (handles captures too). */
+        choice = best_by_search(g, moves, n, n);
+    } else if (classify(g, moves[0]) == 2) {
+        /* 1. Take a box if one can be completed. */
+        choice = moves[0];
+    } else {
+        /* 2. Play a random safe move. */
+        for (i = 0; i < n; i++)
+            if (classify(g, moves[i]) == 1)
+                safe[nsafe++] = moves[i];
+        if (nsafe > 0)
+            choice = safe[rand() % nsafe];
+        else
+            /* 3. No safe move left: alpha-beta minimax. */
+            choice = best_by_search(g, moves, n, SHALLOW_DEPTH);
+    }
+
+    *r1 = choice.r1; *c1 = choice.c1;
+    *r2 = choice.r2; *c2 = choice.c2;
+}
+
