@@ -13,14 +13,12 @@ typedef struct {
     int  boxes_claimed;
 } Game;
 
-/* board.c (you) */
 void init_game(Game *g);
 void print_board(const Game *g);
 int  read_move(int *r1, int *c1, int *r2, int *c2);   /* 1 ok, 0 bad format, -1 end of input */
 int  validate_move(const Game *g, int r1, int c1, int r2, int c2); /* 0 ok, else error code */
 void apply_move(Game *g, int r1, int c1, int r2, int c2);
 
-/* game.c (partner) */
 int  check_boxes(Game *g, int r1, int c1, int r2, int c2); /* boxes completed by this line */
 int  is_game_over(const Game *g);
 void declare_winner(const Game *g);
